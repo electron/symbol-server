@@ -384,13 +384,17 @@ fn build_client(config: &Config) -> Result<UpstreamClient, String> {
         }
     }
 
-    let tls = rustls::ClientConfig::builder_with_provider(Arc::new(
-        rustls::crypto::ring::default_provider(),
-    ))
-    .with_safe_default_protocol_versions()
-    .map_err(|e| e.to_string())?
-    .with_root_certificates(roots)
-    .with_no_client_auth();
+    // rustls 0.23.48 deprecated the ring provider because it has no
+    // post-quantum key exchange. It is still supported, and switching to
+    // aws-lc-rs would change the build (C toolchain on the alpine/musl image and
+    // all CI platforms), so keep ring until that is done deliberately.
+    #[allow(deprecated)]
+    let provider = rustls::crypto::ring::default_provider();
+    let tls = rustls::ClientConfig::builder_with_provider(Arc::new(provider))
+        .with_safe_default_protocol_versions()
+        .map_err(|e| e.to_string())?
+        .with_root_certificates(roots)
+        .with_no_client_auth();
 
     let mut http = HttpConnector::new();
     http.enforce_http(false);
